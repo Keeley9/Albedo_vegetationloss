@@ -3,19 +3,7 @@
 """
 065bstepDraw.py  v7 — Mini
 
-五组核心图（交互项模型）：
-  Fig01: Model fit comparison R0→R1→R2→R3 + ΔR² 柱状图
-  Fig02: Observed vs fitted ACE scatter (grid-month scale)
-  Fig03: Trend in ALB-path contribution (map + pyramid)
-  Fig04: Trend in AOD contribution (map + pyramid)
-  Fig05: Partial R² of ALB-related terms (map + pyramid)
 
-★ v7 修改：
-  - China/India 外格点白色（不填色）
-  - 仅 India/China 内 <80% valid 标灰
-  - Partial R² colorbar 0–1
-  - zorder: 白色底=1, SHP边界=2, 坐标轴/经纬网格=3, 填色=4, 灰色=5, stat=6, cbar=7, title=8
-  - 输出目录 065bDrawMini
   - PNG 300dpi + SVG 400dpi
 """
 
