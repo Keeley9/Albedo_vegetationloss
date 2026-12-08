@@ -3,16 +3,7 @@
 """
 066stepLUBackground_v2.py
 
-修复版本：
-  - country mask 改为读取 CSV 格式
-  - 字体改为 DejaVu Sans
-  - 输出目录改为 06Output/066v2
-  - 新增合并图 DE_combined：
-      上半 D_fig1_beta_ALB，下半 E_fig4_ALB_path_contribution
-      India 左列，China 右列
-      去除 Urban，x 轴顺序固定为
-      Forest / Shrub_Savanna / Grassland / Cropland_Mosaic / Barren
-      bar 上标注两位有效小数数值
+
 """
 
 import os
