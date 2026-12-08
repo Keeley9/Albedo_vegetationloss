@@ -2,45 +2,6 @@
 # -*- coding: utf-8 -*-
 """
 083cstepMiniDraw.py
-
-功能：
-  重绘 083_CERES_CMIP_compare_clearsky 与 figL4_ALB_trend_1985-2014。
-
-核心要求：
-  1. country mask 使用 CSV：03Output/country_mask.csv
-  2. CERES+LGHAP a/d：
-       final valid =
-         ACE >=80% valid
-       ∩ ALB >=80% valid
-       ∩ AOD >=80% valid
-       ∩ 065b PartialR2_ALBRelated_grid.csv 中 PartialR2_ALBRelated 非空
-       ∩ beta_ALB 与 beta_AOD 均有限
-       设置在代码开头：
-         CERES_VALID_FRAC = 0.80
-     PartialR2 CSV 格式：
-       lat lon countryid PartialR2_ALBRelated FullModelR2 RestrictedR2_R1
-     countryid=1 India, countryid=2 China
-  3. CMIP6 b/e 输出两个版本：
-       时间段为 1985-2014 和 2005-2014
-       直接从 CNRM-ESM2-1 NetCDF 重算 per-grid panel beta
-       同样执行 ACE/ALB/AOD 三者 >=50% valid
-       设置在代码开头：
-         CMIP_VALID_FRAC = 0.50
-  4. c/f：
-       bar 图恢复 4 柱原 panel 统计形式：
-       在每个国家内部，把所有有效格点作为样本，做一次空间横截面回归：
-         mean ACE_g = α + β_ALB · mean ALB_g + β_AOD · mean AOD_g + ε_g
-       4 组为：
-         CMIP6 CNRM-ESM2-1 (1985-2014)
-         CMIP6 CNRM-ESM2-1 (2005-2014)
-         CERES + LGHAP (2005-2022)
-         CERES + Merra2 (2005-2022)
-       统计排除未通过 source-specific valid threshold 的格点
-  5. 全部字体 DejaVu Sans
-  6. cbar 每个地图 panel 都 extend="both"，刻度文字隔一个显示
-  7. a/b 右下角显示有效格点数和 Pos%；d/e 显示有效格点数和 Neg%
-  8. f 的 y range 为 -30 到 0
-  9. 输出 PNG + SVG + 画图 CSV + method.txt
 """
 
 import os
