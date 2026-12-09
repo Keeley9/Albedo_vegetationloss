@@ -1,16 +1,4 @@
 # -*- coding: utf-8 -*-
-"""
-代码功能说明（中文）：
-本脚本读取 022stepTsMK 已保存的 Theil-Sen slope 和 FDR 校正 p 值 CSV，
-针对 India 和 China，计算 FDR 显著格点（q<0.05）的面积加权统计量：
-  - 显著格点占比（sig_ratio）
-  - 显著格点中正值/负值的占比（sig_pos_ratio / sig_neg_ratio）
-  - 显著格点整体加权均值（sig_mean）
-  - 显著正值加权均值（sig_pos_mean）
-  - 显著负值加权均值（sig_neg_mean）
-统计对象：clear-sky/all-sky ACE、ALB、LGHAP AOD
-输出结果保留两位有效数字。
-"""
 
 import os
 import warnings
@@ -21,8 +9,6 @@ from multiprocessing import Pool
 warnings.filterwarnings("ignore")
 
 
-# ============================================================
-# 配置
 # ============================================================
 INPUT_DIR = "/work/home/keyue/albedo/aaaa_code/02Output/022TsMK/02_yearly_trend"
 OUTPUT_DIR = "/work/home/keyue/albedo/aaaa_code/02Output/022TsMK"
@@ -49,23 +35,11 @@ TARGET_FILES = [
     ("clearsky", "LGHAP_AOD",
      "028_aod_LGHAP_trend_slope.csv",
      "028_aod_LGHAP_trend_pvalue_fdr.csv"),
-    ("allsky", "ACE",
-     "026_ace_all_trend_slope.csv",
-     "026_ace_all_trend_pvalue_fdr.csv"),
-    ("allsky", "ALB",
-     "027_adjsfcalb_trend_slope.csv",
-     "027_adjsfcalb_trend_pvalue_fdr.csv"),
-    ("allsky", "LGHAP_AOD",
-     "028_aod_LGHAP_trend_slope.csv",
-     "028_aod_LGHAP_trend_pvalue_fdr.csv"),
 ]
 
 
 # ============================================================
-# 工具
-# ============================================================
 def sig_figs(x, n=2):
-    """将浮点数保留 n 位有效数字，返回 float。"""
     if not np.isfinite(x) or x == 0:
         return x
     from math import floor, log10
@@ -148,8 +122,6 @@ def load_country_mask(target_lat, target_lon):
 
 
 # ============================================================
-# 面积加权统计（仅显著格点）
-# ============================================================
 def weighted_mean(vals, w):
     wsum = np.sum(w)
     if wsum <= 0 or len(vals) == 0:
@@ -158,21 +130,11 @@ def weighted_mean(vals, w):
 
 
 def compute_sig_stats(slope, pvalue_fdr, lat, cmask, country_id):
-    """
-    返回：
-      sig_ratio        显著格点 / 国家内有效格点 总占比
-      sig_mean         显著格点面积加权均值
-      sig_pos_ratio    显著格点中正值占比（按格点数）
-      sig_neg_ratio    显著格点中负值占比（按格点数）
-      sig_pos_mean     显著正值格点面积加权均值
-      sig_neg_mean     显著负值格点面积加权均值
-    """
     country_m = cmask == country_id
 
     cos_lat = np.cos(np.deg2rad(lat)).astype(np.float64)
     w2d = cos_lat[:, None] * np.ones((1, slope.shape[1]), dtype=np.float64)
 
-    # 国家内有效格点（slope有值）
     valid_country = country_m & np.isfinite(slope)
     n_valid = int(np.sum(valid_country))
 
@@ -182,7 +144,6 @@ def compute_sig_stats(slope, pvalue_fdr, lat, cmask, country_id):
                     sig_pos_ratio=np.nan, sig_neg_ratio=np.nan,
                     sig_pos_mean=np.nan, sig_neg_mean=np.nan)
 
-    # 显著格点
     sig_mask = valid_country & (pvalue_fdr < SIG_LEVEL)
     n_sig = int(np.sum(sig_mask))
 
@@ -227,8 +188,6 @@ def compute_sig_stats(slope, pvalue_fdr, lat, cmask, country_id):
 
 
 # ============================================================
-# 单任务处理
-# ============================================================
 def process_one(task):
     sky_condition, variable, slope_file, fdr_file, cmask, ref_lat = task
 
@@ -248,7 +207,6 @@ def process_one(task):
                                       ("China", COUNTRYIDCHINA)]:
         s = compute_sig_stats(slope, pvalue_fdr, lat, cmask, country_id)
 
-        # 保留两位有效数字
         def f(x):
             return sig_figs(x, 2) if np.isfinite(x) else np.nan
 
@@ -270,8 +228,6 @@ def process_one(task):
 
 
 # ============================================================
-# 主程序
-# ============================================================
 def main():
     print("=" * 80)
     print("022bstepStat.py  — 显著格点统计版")
@@ -281,7 +237,6 @@ def main():
 
     os.makedirs(OUTPUT_DIR, exist_ok=True)
 
-    # 参考 lat 用第一个文件确定
     first_slope = os.path.join(INPUT_DIR, TARGET_FILES[0][2])
     _, ref_lat, _ = read_grid_csv(first_slope)
     first_fdr   = os.path.join(INPUT_DIR, TARGET_FILES[0][3])

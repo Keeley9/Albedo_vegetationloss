@@ -1,16 +1,5 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-=======================================================================
-023stepACEDecomposition.py  v4
-=======================================================================
-v4 改动（在 v3 基础上修改灰色逻辑）：
-- 灰色 = India/China 掩膜内、但数据有效率 < 80% 的格点
-- 白色 = India/China 掩膜外（海洋 + 非研究区陆地）
-- v3 旧逻辑（将所有非 India/China 格点染灰）已移除
-- 所有绘图函数的 draw_gray_invalid 调用均传入对应的 field
-=======================================================================
-"""
 
 import numpy as np
 import pandas as pd
@@ -31,14 +20,12 @@ from multiprocessing import Pool, cpu_count
 import warnings
 warnings.filterwarnings('ignore')
 
-# ============== 配置参数 ==============
 DATA_DIR       = "/work/home/keyue/albedo/aaaa_code/01Output/011Month"
 MASK_PATH      = "/work/home/keyue/albedo/aaaa_code/03Output/country_mask.npz"
 SHAPEFILE_PATH = "/work/home/keyue/albedo/data/世界国家.shp"
 OUTPUT_DIR     = "/work/home/keyue/albedo/aaaa_code/02Output/023ACEDecomposition"
 CACHE_DIR      = "/work/home/keyue/albedo/aaaa_code/02Output/023cache"
 
-# ============== 字体大小 ==============
 FONT_MIN    = 16
 FONT_LABEL  = 18
 FONT_TITLE  = 20
@@ -49,7 +36,6 @@ FONT_STATS  = 12
 plt.rcParams['font.family'] = 'DejaVu Serif'
 plt.rcParams['font.size']   = FONT_MIN
 
-# ============== 控制 ==============
 FORCE_RECALCULATE = True
 PLOT_ONLY         = False
 
@@ -81,7 +67,6 @@ ATTRIB_COLORS = {
     'int_dom':  '#85c1e9',
 }
 
-# ★ v4：灰色 = 数据不足格点（India/China 内）
 INVALID_GRAY = '#b0b0b0'
 
 SIZE_PERCENTILES = [50, 75, 90, 97]
@@ -98,8 +83,6 @@ except Exception as e:
 
 
 # ============================================================
-# 保存函数（PNG 300dpi + SVG 400dpi）
-# ============================================================
 def savefig_both(fig, path_png, dpi_png=300, dpi_svg=400):
     os.makedirs(os.path.dirname(path_png), exist_ok=True)
     fig.savefig(path_png, dpi=dpi_png, bbox_inches='tight')
@@ -110,13 +93,7 @@ def savefig_both(fig, path_png, dpi_png=300, dpi_svg=400):
 
 
 # ============================================================
-# country mask 加载
-# ============================================================
 def load_country_mask_on_grid(target_lat, target_lon):
-    """
-    返回 2D int8 数组 (nlat, nlon)：1=India, 2=China, 0=其他。
-    ★ v4：返回值类型改为 int8（含具体国家编号），供后续判断使用。
-    """
     npz   = np.load(MASK_PATH, allow_pickle=True)
     _fmap = {k.lower().replace('_','').replace(':',''): k for k in npz.files}
 
@@ -146,16 +123,13 @@ def load_country_mask_on_grid(target_lat, target_lon):
     n_china = int(np.sum(mapped == 2))
     print(f"  [country mask] India={n_india}  China={n_china}  "
           f"total={mapped.size}")
-    return mapped          # ★ 返回 int8（1/2/0），不再是 bool
+    return mapped
 
 
 def get_in_mask(country_mask_int8):
-    """True = 在 India 或 China 掩膜内"""
     return np.isin(country_mask_int8, [1, 2])
 
 
-# ============================================================
-# SCI 风格标题
 # ============================================================
 _METHOD_DISPLAY = {
     'tsmk': 'Theil-Sen + Mann-Kendall',
@@ -165,7 +139,6 @@ _METHOD_DISPLAY = {
 }
 _SKY_DISPLAY = {
     'clear': 'Clear-Sky',
-    'all':   'All-Sky',
 }
 
 def sci_title(var_symbol, sky_type, method_name, season=None, suffix='Trend'):
@@ -182,8 +155,6 @@ def sci_title(var_symbol, sky_type, method_name, season=None, suffix='Trend'):
     return f'{label} ({var_symbol}) {suffix} | {sky} | {meth}'
 
 
-# ============================================================
-# 缓存管理
 # ============================================================
 class CacheManager:
     def __init__(self, cache_dir):
@@ -221,8 +192,6 @@ cache_manager = CacheManager(CACHE_DIR)
 
 
 # ============================================================
-# 数据加载
-# ============================================================
 def load_npz_data(npz_path):
     d = np.load(npz_path, allow_pickle=True)
     return {'data': d['data'].astype(np.float32),
@@ -230,7 +199,6 @@ def load_npz_data(npz_path):
 
 
 def load_country_mask():
-    """旧版 mask 加载（供区域平均使用）"""
     print("加载 country mask (legacy)...")
     d     = np.load(MASK_PATH, allow_pickle=True)
     _fmap = {k.lower().replace('_','').replace(':',''): k for k in d.files}
@@ -268,8 +236,6 @@ def filter_date_range(dates, data):
     return dates[idx], data[idx]
 
 
-# ============================================================
-# ACE 指标计算
 # ============================================================
 def calculate_ace_indicators_monthly(adre, epsilon=EPSILON_DEFAULT):
     ace_indicator = (adre < -epsilon).astype(np.float32)
@@ -351,8 +317,6 @@ def calculate_seasonal_indicators(dates, adre, ace_indicator, ace_intensity, sea
 
 
 # ============================================================
-# 趋势计算
-# ============================================================
 def _trend_worker_tsmk(args):
     i, j, ts = args
     valid = ~np.isnan(ts)
@@ -400,8 +364,6 @@ def calculate_trend_grid_parallel(years, data, method='tsmk'):
 
 
 # ============================================================
-# 归因分析
-# ============================================================
 def calculate_attribution(freq_mean, intensity_mean, freq_slope, intensity_slope):
     freq_term      = intensity_mean * freq_slope
     intensity_term = freq_mean     * intensity_slope
@@ -416,8 +378,6 @@ def calculate_attribution(freq_mean, intensity_mean, freq_slope, intensity_slope
     return freq_term, intensity_term, dominant
 
 
-# ============================================================
-# 区域平均
 # ============================================================
 def get_cosine_weights(lat):
     return np.cos(np.deg2rad(lat))
@@ -442,8 +402,6 @@ def calculate_regional_mean(data, mask, lat, country_code):
     return np.nan
 
 
-# ============================================================
-# CSV 输出
 # ============================================================
 def save_timeseries_to_csv(output_path, years, china_data, india_data,
                             china_slope, india_slope, var_name, period=''):
@@ -487,11 +445,9 @@ def save_seasonal_timeseries_to_csv(output_path, seasonal_data_dict, var_name):
 
 
 # ============================================================
-# 地图底图：白色背景（海洋 + 陆地均为白色）
-# ============================================================
 def add_basemap(ax, extent=[65, 135, 5, 55]):
     ax.set_extent(extent, crs=ccrs.PlateCarree())
-    ax.set_facecolor('white')                     # ★ 白色背景
+    ax.set_facecolor('white')
     if WORLD_SHP is not None:
         WORLD_SHP.boundary.plot(ax=ax, linewidth=0.8, color='dimgray',
                                 transform=ccrs.PlateCarree(), zorder=2)
@@ -522,10 +478,6 @@ def get_size_by_percentile(abs_slope):
 
 
 def apply_country_mask_to_field(field, country_mask_int8):
-    """
-    将非 India/China 格点置 NaN（pcolormesh 中显示为白色背景）。
-    India/China 内的 NaN 保留（由 draw_gray_insuf 处理为灰色）。
-    """
     if country_mask_int8 is None:
         return field
     out = field.copy().astype(np.float64)
@@ -534,22 +486,11 @@ def apply_country_mask_to_field(field, country_mask_int8):
 
 
 # ============================================================
-# ★ v4 核心：灰色 = India/China 内数据不足格点
-# ============================================================
 def draw_gray_insuf(ax, lat, lon, country_mask_int8, field_2d, s=20):
-    """
-    在 India/China 掩膜内、但 field_2d 为 NaN（数据有效率 < 80%）的格点
-    绘制灰色散点。
-
-    规则：
-      - country_mask_int8 in {1,2} AND np.isnan(field_2d) → 灰色
-      - country_mask_int8 == 0                             → 白色（不处理）
-      - country_mask_int8 in {1,2} AND 有值               → 由调用方绘制
-    """
     if country_mask_int8 is None or field_2d is None:
         return
     in_mask  = get_in_mask(country_mask_int8)            # India/China
-    insuf    = in_mask & np.isnan(field_2d)              # 数据不足
+    insuf    = in_mask & np.isnan(field_2d)
     if not np.any(insuf):
         return
     lo2, la2 = np.meshgrid(lon, lat)
@@ -559,19 +500,15 @@ def draw_gray_insuf(ax, lat, lon, country_mask_int8, field_2d, s=20):
 
 
 # ============================================================
-# ★ v4 绘图函数
-# ============================================================
 
 def plot_mean_map(data, lat, lon, title, cmap, vmin, vmax, output_path,
                   extend='both', unit='', country_mask_int8=None):
-    """均值地图。★ v4：灰色 = India/China 内数据不足格点。"""
     data_plot = apply_country_mask_to_field(data, country_mask_int8)
 
     fig, ax   = plt.subplots(figsize=(12, 8),
                               subplot_kw={'projection': ccrs.PlateCarree()})
     add_basemap(ax)
 
-    # ★ 灰色：India/China 内数据不足格点（在 data 层之下）
     draw_gray_insuf(ax, lat, lon, country_mask_int8, data, s=18)
 
     lo2, la2 = np.meshgrid(lon, lat)
@@ -591,23 +528,15 @@ def plot_mean_map(data, lat, lon, title, cmap, vmin, vmax, output_path,
 
 def plot_trend_map(slope, pvalue, lat, lon, title, output_path,
                    unit='decade⁻¹', country_mask_int8=None):
-    """
-    趋势地图（散点符号）。
-    ★ v4：
-      - 灰色散点 = India/China 内 slope 为 NaN（数据不足）
-      - 白色背景 = 非 India/China 区域
-    """
     fig, ax = plt.subplots(figsize=(12, 8),
                             subplot_kw={'projection': ccrs.PlateCarree()})
     add_basemap(ax)
 
-    # ★ 灰色：India/China 内 slope 为 NaN 的格点
     draw_gray_insuf(ax, lat, lon, country_mask_int8, slope, s=18)
 
     lo2, la2     = np.meshgrid(lon, lat)
     slope_decade = slope * 10
 
-    # 只在 India/China 且有值的格点打趋势点
     in_mask = get_in_mask(country_mask_int8) if country_mask_int8 is not None \
               else np.ones(slope.shape, dtype=bool)
     valid = ~np.isnan(slope_decade) & in_mask
@@ -661,7 +590,7 @@ def plot_trend_map(slope, pvalue, lat, lon, title, output_path,
                markersize=8, markeredgecolor=COLORS['trend_neg'], markeredgewidth=1.2,
                label='Decreasing (non-sig.)'),
         mpatches.Patch(facecolor=INVALID_GRAY, edgecolor='none',
-                       label='Insufficient data (< 80% valid)'),   # ★ v4 说明
+                       label='Insufficient data (< 80% valid)'),
     ]
     leg = ax.legend(handles=leg_els, loc='lower left', fontsize=FONT_LEGEND - 2,
                     framealpha=0.95, ncol=2, columnspacing=0.5)
@@ -682,7 +611,6 @@ def plot_trend_map(slope, pvalue, lat, lon, title, output_path,
 
 def plot_intensity_trend_map(slope, lat, lon, title, output_path,
                               unit='W m⁻² decade⁻¹', country_mask_int8=None):
-    """μ⁻ 趋势（连续色块）。★ v4：灰色 = India/China 内数据不足。"""
     slope_decade = slope * 10
     slope_plot   = apply_country_mask_to_field(slope_decade, country_mask_int8)
 
@@ -690,7 +618,6 @@ def plot_intensity_trend_map(slope, lat, lon, title, output_path,
                             subplot_kw={'projection': ccrs.PlateCarree()})
     add_basemap(ax)
 
-    # ★ 灰色：India/China 内 slope 为 NaN 的格点
     draw_gray_insuf(ax, lat, lon, country_mask_int8, slope, s=18)
 
     lo2, la2 = np.meshgrid(lon, lat)
@@ -716,12 +643,6 @@ def plot_intensity_trend_map(slope, lat, lon, title, output_path,
 
 def plot_attribution_map(dominant, lat, lon, output_path, title='',
                           country_mask_int8=None):
-    """
-    归因地图。
-    ★ v4：
-      - 灰色 = India/China 内 dominant 为 NaN（数据不足）
-      - 白色 = 非 India/China 区域
-    """
     from matplotlib.offsetbox import (AnchoredOffsetbox, VPacker, HPacker,
                                        TextArea, DrawingArea)
     from matplotlib.patches import Rectangle
@@ -732,7 +653,6 @@ def plot_attribution_map(dominant, lat, lon, output_path, title='',
 
     lo2, la2 = np.meshgrid(lon, lat)
 
-    # ★ 灰色：India/China 内 dominant 为 NaN
     draw_gray_insuf(ax, lat, lon, country_mask_int8, dominant, s=18)
 
     dom_plot = apply_country_mask_to_field(dominant.astype(np.float64),
@@ -755,7 +675,6 @@ def plot_attribution_map(dominant, lat, lon, output_path, title='',
         WORLD_SHP.boundary.plot(ax=ax, linewidth=1.0, color='#333333',
                                 transform=ccrs.PlateCarree(), zorder=5)
 
-    # 统计（仅 India/China 有值格点）
     n_sh = int(np.nansum(dom_plot == 0))
     n_f  = int(np.nansum(dom_plot == 1))
     n_i  = int(np.nansum(dom_plot == 2))
@@ -811,7 +730,6 @@ def plot_attribution_map(dominant, lat, lon, output_path, title='',
 
 def plot_seasonal_attribution_2x2(seasonal_caches, sky_type, lat, method_name='TsMK',
                                    country_mask_int8=None):
-    """★ v4：灰色 = India/China 内数据不足。"""
     fig, axes = plt.subplots(2, 2, figsize=(18, 14),
                               subplot_kw={'projection': ccrs.PlateCarree()})
     axes  = axes.flatten()
@@ -839,7 +757,6 @@ def plot_seasonal_attribution_2x2(seasonal_caches, sky_type, lat, method_name='T
                                                  country_mask_int8)
 
         add_basemap(ax)
-        # ★ 灰色：India/China 内 dom 为 NaN
         draw_gray_insuf(ax, lat, lon_, country_mask_int8, dom, s=14)
 
         lo2, la2 = np.meshgrid(lon_, lat)
@@ -888,7 +805,6 @@ def plot_seasonal_attribution_2x2(seasonal_caches, sky_type, lat, method_name='T
 
 def plot_seasonal_2x2(seasonal_caches, sky_type, method_name, lat,
                        var_type='contribution', country_mask_int8=None):
-    """★ v4：灰色 = India/China 内数据不足。"""
     fig, axes = plt.subplots(2, 2, figsize=(18, 14),
                               subplot_kw={'projection': ccrs.PlateCarree()})
     axes = axes.flatten()
@@ -910,7 +826,6 @@ def plot_seasonal_2x2(seasonal_caches, sky_type, method_name, lat,
                        else f'freq_pvalue_{mkey}']
 
         add_basemap(ax)
-        # ★ 灰色：India/China 内 slope 为 NaN
         draw_gray_insuf(ax, lat, lon_, country_mask_int8, slope, s=14)
 
         lo2, la2     = np.meshgrid(lon_, lat)
@@ -978,7 +893,6 @@ def plot_seasonal_2x2(seasonal_caches, sky_type, method_name, lat,
 
 def plot_seasonal_timeseries_2x2(seasonal_caches, sky_type, matched_mask, lat,
                                   var_type='frequency'):
-    """时间序列 2×2（无地图，不涉及灰色逻辑）。"""
     fig, axes = plt.subplots(2, 2, figsize=(14, 11))
     axes      = axes.flatten()
     sky_disp  = _SKY_DISPLAY.get(sky_type, sky_type)
@@ -1078,7 +992,6 @@ def plot_seasonal_timeseries_2x2(seasonal_caches, sky_type, matched_mask, lat,
 def plot_time_series(years, china_data, india_data, var_name, unit, output_path,
                      china_slope=None, india_slope=None,
                      is_frequency=False, period_label=''):
-    """单时间序列（无地图）。"""
     fig, ax = plt.subplots(figsize=(10, 5))
     ax.plot(years, china_data, 'o-', color=COLORS['china'], lw=2, ms=6, label='China')
     ax.plot(years, india_data, 's-', color=COLORS['india'], lw=2, ms=6, label='India')
@@ -1128,8 +1041,6 @@ def plot_time_series(years, china_data, india_data, var_name, unit, output_path,
                             china_slope, india_slope, var_name, period_label)
 
 
-# ============================================================
-# 绘图调度
 # ============================================================
 def plot_yearly_results(cache_data, sky_type, method_name, matched_mask, lat,
                          country_mask_int8=None):
@@ -1271,8 +1182,6 @@ def plot_timeseries_results(cache_data, sky_type, matched_mask, lat,
 
 
 # ============================================================
-# 主函数
-# ============================================================
 def main():
     print("=" * 70)
     print("023stepACEDecomposition.py  v4")
@@ -1285,7 +1194,7 @@ def main():
         print("\n强制重算，清除旧缓存...")
         cache_manager.clear_all_cache()
 
-    for sky in ['clear', 'all']:
+    for sky in ['clear']:
         for period in ['yearly', 'seasonal']:
             for method in ['TsMK', 'OLS']:
                 os.makedirs(os.path.join(OUTPUT_DIR, sky, period, method), exist_ok=True)
@@ -1297,28 +1206,23 @@ def main():
     print("\n加载 ADRE 数据...")
     pristine_d = load_npz_data(os.path.join(DATA_DIR, 'adjpristineswup_monthly.npz'))
     clr_d      = load_npz_data(os.path.join(DATA_DIR, 'adjclrswup_monthly.npz'))
-    all_d_raw  = load_npz_data(os.path.join(DATA_DIR, 'adjallswup_monthly.npz'))
 
     dates         = pristine_d['dates']
     lat           = pristine_d['lat']
     lon           = pristine_d['lon']
     adre_clr_full = pristine_d['data'] - clr_d['data']
-    adre_all_full = pristine_d['data'] - all_d_raw['data']
 
     dates,     adre_clr_full = filter_date_range(dates,              adre_clr_full)
-    dates_all, adre_all_full = filter_date_range(all_d_raw['dates'], adre_all_full)
 
     matched_mask     = match_mask_to_data(mask_legacy, mask_lat_l, mask_lon_l, lat, lon)
-    # ★ v4：country_mask_int8 保留 1/2/0 编码（int8）
     country_mask_int8 = load_country_mask_on_grid(lat, lon)
 
     print(f"  日期范围: {dates[0]} ~ {dates[-1]}, {len(dates)} 月")
 
-    for sky_type in ['clear', 'all']:
+    for sky_type in ['clear']:
         print(f"\n{'='*60}\n  {sky_type}-sky\n{'='*60}")
-        adre = adre_clr_full if sky_type == 'clear' else adre_all_full
+        adre = adre_clr_full
 
-        # ── 年度计算 ──
         print("\n  [年度] 计算 ACE 指标...")
         ace_ind, ace_int_arr = calculate_ace_indicators_monthly(adre)
         years, freq, cond_int, contrib = calculate_yearly_indicators(
@@ -1356,7 +1260,6 @@ def main():
         plot_timeseries_results(yearly_cache, sky_type, matched_mask, lat,
                                 period_label='Annual')
 
-        # ── 季节计算 ──
         print("\n  [季节] 计算...")
         seasonal_caches = {}
         for season in SEASONS:

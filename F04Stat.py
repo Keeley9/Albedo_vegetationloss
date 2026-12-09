@@ -1,22 +1,5 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-065cPanelStat.py  v2
-
-Pathway attribution: 控制 AOD 后 ALB 对 ACE trend 的净贡献。
-
-核心问题：
-  1. 控制 AOD 与 year FE 后，ALB pathway 独立贡献了多少 ACE trend？
-  2. 分解残差（48% in India）来自 year FE（背景项）还是纯模型残差（漏掉的驱动）？
-
-Reads:  065aCalculate/{source}/{sky}/{modename}/01_mainMetrics.npz
-Outputs: 065cPanelStat/{source}/{sky}/{modename}/
-
-Output files:
-  01_pathway_attribution_summary.csv : 国家级 pathway 贡献、占比、residual 拆解
-  02_pathway_grid_distribution.csv   : 格点级 sign/magnitude 分布
-  03_pathway_closure_check.csv       : 分解闭合性验证
-"""
 
 import os
 import sys
@@ -27,13 +10,9 @@ import numpy as np
 import pandas as pd
 
 # ============================================================
-# 路径
-# ============================================================
 BASEINPUT  = "/work/home/keyue/albedo/aaaa_code/06Output/065aCalculate"
 BASEOUTPUT = "/work/home/keyue/albedo/aaaa_code/06Output/065cPanelStat"
 
-# ============================================================
-# 配置
 # ============================================================
 COUNTRYIDINDIA = 1
 COUNTRYIDCHINA = 2
@@ -43,14 +22,11 @@ MODECONFIGS = [
     {"modename": "deseasonal_nofilter",        "modelshort": "Deseasonal + Year FE"},
     {"modename": "rawMonthlyMonthFE_nofilter", "modelshort": "Raw + Month FE + Year FE"},
 ]
-SKYLIST = ["clearsky", "allsky"]
+SKYLIST = ["clearsky"]
 
 
-# ============================================================
-# 工具函数
 # ============================================================
 def country_stats(field2d, lat, countrymask, countryid):
-    """格点级 area-weighted mean 与 sign 统计。"""
     mask = (countrymask == countryid) & np.isfinite(field2d)
     ii, jj = np.where(mask)
     n_total = int(np.sum(countrymask == countryid))
@@ -96,8 +72,6 @@ def country_stats(field2d, lat, countrymask, countryid):
 
 
 # ============================================================
-# 主计算
-# ============================================================
 def process_case(source, sky, modecfg):
     casedir = os.path.join(BASEINPUT, source, sky, modecfg["modename"])
     npzpath = os.path.join(casedir, "01_mainMetrics.npz")
@@ -112,17 +86,14 @@ def process_case(source, sky, modecfg):
     lon = np.asarray(data["lon"], dtype=np.float64)
     countrymask = np.asarray(data["countrymask"], dtype=np.int16)
 
-    # 主分解字段
     trend_ace_obs      = np.asarray(data["TrendACEObserved"], dtype=np.float64)
     trend_alb_path     = np.asarray(data["TrendALBPath"],     dtype=np.float64)
     trend_aod_path     = np.asarray(data["TrendBeta2AOD"],    dtype=np.float64)
     trend_residual_fe  = np.asarray(data["TrendResidualFE"],  dtype=np.float64)
 
-    # 子成分
     trend_beta1_alb    = np.asarray(data["TrendBeta1ALB"],    dtype=np.float64)
     trend_interaction  = np.asarray(data["TrendInteraction"], dtype=np.float64)
 
-    # ★ residual 拆解：year FE 项 vs 纯残差项
     trend_year_fe      = np.asarray(data["TrendYearFERefit"],       dtype=np.float64)
     trend_resid_only   = np.asarray(data["TrendResidualOnlyRefit"], dtype=np.float64)
 
@@ -160,7 +131,6 @@ def process_case(source, sky, modecfg):
             "modename": modecfg["modename"], "modelshort": modecfg["modelshort"],
             "country": cname,
             "ACE_trend_national":     round(ace_nat, 6),
-            # ── ALB pathway（控制 AOD 后的净贡献，核心结果）──
             "ALB_path_national":      round(alb_nat, 6),
             "ALB_path_share_pct":     round(share(alb_nat), 2) if np.isfinite(share(alb_nat)) else np.nan,
             "Beta1ALB_component":     round(b1alb_nat, 6),
@@ -168,14 +138,12 @@ def process_case(source, sky, modecfg):
             # ── AOD pathway ──
             "AOD_path_national":      round(aod_nat, 6),
             "AOD_path_share_pct":     round(share(aod_nat), 2) if np.isfinite(share(aod_nat)) else np.nan,
-            # ── Residual 拆解：FE 背景项 vs 纯模型残差 ──
             "Residual_FE_national":   round(res_nat, 6),
             "Residual_FE_share_pct":  round(share(res_nat), 2) if np.isfinite(share(res_nat)) else np.nan,
             "YearFE_component":       round(fe_nat, 6),
             "YearFE_share_pct":       round(share(fe_nat), 2) if np.isfinite(share(fe_nat)) else np.nan,
             "ModelResidual_component":round(resid_nat, 6),
             "ModelResidual_share_pct":round(share(resid_nat), 2) if np.isfinite(share(resid_nat)) else np.nan,
-            # ── 闭合检查 ──
             "Closure_check":          round(alb_nat + aod_nat + res_nat, 6),
             "n_valid_grids":          int(ii.size),
         })
@@ -274,7 +242,6 @@ def main(testmode=False):
                              index=False, float_format="%.8f")
                     print(f"  → 03_pathway_closure_check.csv")
 
-    # ── 全局汇总 ──
     if all_summary:
         df = pd.concat(all_summary, ignore_index=True)
         df.to_csv(os.path.join(BASEOUTPUT, "all_pathway_attribution_summary.csv"),

@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-083cstepMiniDraw.py
-"""
 
 import os
 import glob
@@ -30,13 +27,9 @@ plt.rcParams["font.family"] = "DejaVu Sans"
 plt.rcParams["font.size"] = 15
 
 # ============================================================
-# 用户可调设置
-# ============================================================
 CERES_VALID_FRAC = 0.80
 CMIP_VALID_FRAC = 0.50
 
-# ============================================================
-# 路径
 # ============================================================
 OUT_DIR = "/work/home/keyue/albedo/aaaa_code/08Output/083CMIPRobustValidation"
 MINI_DIR = os.path.join(OUT_DIR, "083cstepMiniDraw")
@@ -74,7 +67,7 @@ CMIP_VARS = {
 
 BETA_PATHS = {}
 for src in ["LGHAP", "Merra2"]:
-    for sky in ["clearsky", "allsky"]:
+    for sky in ["clearsky"]:
         for bv in ["beta1", "beta2", "nobs"]:
             fn = {
                 "beta1": "A1_beta1_monthly_beta.csv",
@@ -85,8 +78,6 @@ for src in ["LGHAP", "Merra2"]:
                 BETA_061_BASE, f"{src}/{sky}/deseasonal_nofilter/{fn}"
             )
 
-# ============================================================
-# 绘图配置
 # ============================================================
 LAT_MIN, LAT_MAX = 5.0, 55.0
 LON_MIN, LON_MAX = 65.0, 135.0
@@ -136,8 +127,6 @@ FONT_LEGEND = 13
 
 MIN_XSEC_GRID = 10
 
-# ============================================================
-# 基础工具
 # ============================================================
 def print_step(msg):
     print(f"\n{'=' * 70}\n{msg}\n{'=' * 70}", flush=True)
@@ -213,7 +202,6 @@ def fmt_ticks(ticks, step):
     return [f"{int(round(t))}" for t in ticks]
 
 def find_merra2_aod_path():
-    # 精确候选，按优先级排列
     candidates = [
         os.path.join(AOD_DIR, "MERRA2_AOD_total.npz"),
         os.path.join(AOD_DIR, "Merra2_AOD_total.npz"),
@@ -228,7 +216,6 @@ def find_merra2_aod_path():
         if os.path.exists(path):
             return path
 
-    # 回退到自动搜索，但排除已知分量文件
     EXCLUDE = ["_OC.", "_BC.", "_DU.", "_SS.", "_SU.",
                "_sulfate.", "_dust.", "_smoke.",
                "_oc.", "_bc.", "_du.", "_ss.", "_su."]
@@ -249,7 +236,6 @@ def find_merra2_aod_path():
         return found[0]
 
     if len(found) > 1:
-        # 优先选名字含 total 的
         total_found = [p for p in found if "total" in os.path.basename(p).lower()]
         if total_found:
             return sorted(total_found)[0]
@@ -531,8 +517,6 @@ def load_beta_csv(src, sky, bv, lat, lon):
     return field
 
 # ============================================================
-# CMIP NetCDF 读取 / 重映射
-# ============================================================
 def decode_cf_time(time_var):
     units = getattr(time_var, "units")
     calendar = getattr(time_var, "calendar", "standard")
@@ -700,8 +684,6 @@ def load_cmip_clear_inputs(tgt_lat, tgt_lon, p0, p1):
     }
 
 # ============================================================
-# 月异常 / per-grid panel 回归
-# ============================================================
 def deseason_anomaly(data3d, dates, valid_frac):
     arr = np.asarray(data3d, dtype=np.float32)
     months = np.array([int(str(date)[4:6]) for date in dates], dtype=np.int8)
@@ -843,8 +825,6 @@ def run_cmip_beta(lat, lon, cmask, p0, p1, tag):
     }
 
 # ============================================================
-# 国家内空间横截面回归，用于 bar
-# ============================================================
 def cross_section_regression(mean_ace, mean_alb, mean_aod, cmask, cid, valid_mask):
     sel = (
         (cmask == cid)
@@ -939,8 +919,6 @@ def build_bar_data(cmip_30, cmip_10, ceres_lghap, ceres_merra2,
     return df
 
 # ============================================================
-# CSV 输出
-# ============================================================
 def save_grid_csv(path, lat, lon, cmask, field_dict, valid_mask):
     lon2, lat2 = np.meshgrid(lon, lat)
     region = (cmask == 1) | (cmask == 2)
@@ -960,8 +938,6 @@ def save_grid_csv(path, lat, lon, cmask, field_dict, valid_mask):
 
     pd.DataFrame(data).to_csv(path, index=False)
 
-# ============================================================
-# 地图绘图
 # ============================================================
 def setup_map(ax, pad=1):
     ax.set_extent(
@@ -1147,8 +1123,6 @@ def draw_map_panel(fig, ax, field, lat, lon, cmask, valid_mask,
     )
 
 # ============================================================
-# bar 图绘制
-# ============================================================
 def draw_bar_panel(ax, df_bar, value_col, ylabel, ylim, title, letter):
     countries = ["India", "China"]
     x = np.arange(len(countries))
@@ -1231,8 +1205,6 @@ def draw_bar_panel(ax, df_bar, value_col, ylabel, ylim, title, letter):
         zorder=ZO_TEXT + 2,
     )
 
-# ============================================================
-# 主图
 # ============================================================
 def row_boundaries(field1, mask1, field2, mask2):
     values = []
@@ -1663,8 +1635,6 @@ figL4 使用 CMIP6 1985–2014 ALB：
     with open(os.path.join(MINI_DIR, "method.txt"), "w", encoding="utf-8") as handle:
         handle.write(text)
 
-# ============================================================
-# 数据准备
 # ============================================================
 def prepare_all_data(lat, lon, cmask):
     print_step("准备 CERES+LGHAP")

@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-065bstepDraw.py  v7 — Mini
-
-
-  - PNG 300dpi + SVG 400dpi
-"""
 
 import os, sys, warnings
 warnings.filterwarnings("ignore")
@@ -30,15 +24,11 @@ from cartopy.mpl.ticker import LongitudeFormatter, LatitudeFormatter
 import cmaps
 
 # ============================================================
-# 路径
-# ============================================================
 BASEINPUT  = "/work/home/keyue/albedo/aaaa_code/06Output/065aCalculate"
 BASEOUTPUT = "/work/home/keyue/albedo/aaaa_code/06Output/065bDrawMini"
 SHAPEFILE_PATH     = "/work/home/keyue/CAPE/data/世界国家.shp"
 SHAPEFILE_PATH_ALT = "/work/home/keyue/albedo/data/世界国家.shp"
 
-# ============================================================
-# 配置
 # ============================================================
 VALIDITYFRAC   = 0.8
 COUNTRYIDINDIA = 1
@@ -53,7 +43,7 @@ MODECONFIGS = [
      "modelshort": "Raw + Month FE + Year FE","filterlabel": "Data validity filter"},
 ]
 
-SKYDISPLAY  = {"clearsky": "Clear-sky", "allsky": "All-sky"}
+SKYDISPLAY  = {"clearsky": "Clear-sky"}
 INDIACOLOR  = "#61b3de"
 CHINACOLOR  = "#e58084"
 GRAYCOLOR   = "#b0b0b0"
@@ -77,19 +67,16 @@ DPI_SVG         = 400
 ALLOWEDSTEPS = [0.001,0.002,0.005,0.01,0.02,0.05,
                 0.1,0.2,0.5,1,2,5,10,20,50,100,200,500]
 
-# ── zorder 定义 ──────────────────────────────────────────────
-ZO_CANVAS = 1   # 白色底
-ZO_BORDER = 2   # SHP 边界
-ZO_AXIS   = 3   # 坐标轴框/文字/经纬网格
-ZO_FILL   = 4   # 填色格
-ZO_GRAY   = 5   # 灰色格（<80% valid）
+ZO_CANVAS = 1
+ZO_BORDER = 2
+ZO_AXIS   = 3
+ZO_FILL   = 4
+ZO_GRAY   = 5
 ZO_STAT   = 6   # stat box
-ZO_CBAR   = 7   # colorbar（matplotlib 自动管理，此处仅概念）
+ZO_CBAR   = 7
 ZO_TITLE  = 8   # title
 
 
-# ============================================================
-# 工具
 # ============================================================
 def neededcount(n):
     return int(np.ceil(float(n) * VALIDITYFRAC))
@@ -112,8 +99,6 @@ def savefig(fig, path):
     print(f"  \u2192 {os.path.basename(path)}  +  .svg")
 
 
-# ============================================================
-# colorbar 工具（不修改逻辑，保留原版）
 # ============================================================
 def choose_step(vref, ntarget=3):
     ideal = float(vref) / float(ntarget)
@@ -168,7 +153,6 @@ def get_ratio_cbar_params():
             "majorlabels": majorlabels, "vmax": 1.0, "majorstep": 0.2}
 
 def get_partial_r2_cbar_params_fixed():
-    """★ Partial R² 固定 [0, 1]，YlGnBu 色阶"""
     majorticks  = np.arange(0.0, 1.0 + 0.2, 0.2)
     majorlabels = [f"{t:.1f}" for t in majorticks]
     minorticks  = np.arange(0.0, 1.0 + 0.1, 0.1)
@@ -218,13 +202,11 @@ def get_shapefile_geometries(shppath):
 
 
 def setup_map(ax, shppath, lat, lon):
-    """★ v7 zorder：白色底=1，SHP=2，坐标轴/网格=3"""
     latmin = float(np.min(lat)) - 0.5; latmax = float(np.max(lat)) + 0.5
     lonmin = float(np.min(lon)) - 0.5; lonmax = float(np.max(lon)) + 0.5
     ax.set_extent([lonmin, lonmax, latmin, latmax], crs=ccrs.PlateCarree())
     ax.set_facecolor("white")  # ZO_CANVAS=1
 
-    # SHP 边界 zorder=ZO_BORDER=2
     if shppath and os.path.exists(shppath):
         geoms = get_shapefile_geometries(shppath)
         if geoms:
@@ -238,7 +220,6 @@ def setup_map(ax, shppath, lat, lon):
         ax.add_feature(cfeature.BORDERS, linewidth=0.5, zorder=ZO_BORDER)
         ax.coastlines(linewidth=0.5, zorder=ZO_BORDER)
 
-    # 坐标轴 / 经纬网格 zorder=ZO_AXIS=3
     xt = np.arange(np.ceil(lonmin / 10) * 10, lonmax + 1, 10)
     yt = np.arange(np.ceil(latmin / 10) * 10, latmax + 1, 10)
     ax.set_xticks(xt, crs=ccrs.PlateCarree())
@@ -254,7 +235,6 @@ def setup_map(ax, shppath, lat, lon):
 
 
 def draw_gray_insuf(ax, lat, lon, countrymask, graymask):
-    """★ 仅在 India/China 内标注 <80% valid 的灰色格点"""
     lo2, la2 = np.meshgrid(lon, lat)
     in_country = np.isin(countrymask, [COUNTRYIDINDIA, COUNTRYIDCHINA])
     insuf = in_country & graymask
@@ -269,7 +249,6 @@ def draw_gray_insuf(ax, lat, lon, countrymask, graymask):
 
 
 def mask_outside_country(field, countrymask):
-    """★ China/India 外的格点置 NaN → 白色"""
     out = np.asarray(field, dtype=np.float64).copy()
     outside = ~np.isin(countrymask, [COUNTRYIDINDIA, COUNTRYIDCHINA])
     out[outside] = np.nan
@@ -286,7 +265,6 @@ def add_map_subtitle(ax, subtitle):
 
 
 def add_country_stat_box(ax, field, lat, countrymask, label="Mean"):
-    """右下角国家统计框 zorder=ZO_STAT"""
     lines = []
     for cid, cn in [(COUNTRYIDINDIA,"India"),(COUNTRYIDCHINA,"China")]:
         sel = (countrymask == cid) & np.isfinite(field)
@@ -317,8 +295,6 @@ def set_fig_titles(fig, title, subtitle, third_line=None):
 
 
 # ============================================================
-# 通用 colorbar 渲染
-# ============================================================
 def _render_cbar(fig, im, ax, info, unit, extend="both"):
     cb = plt.colorbar(im, ax=ax, orientation="horizontal",
                       pad=0.06, shrink=CBARSHRINK,
@@ -333,8 +309,6 @@ def _render_cbar(fig, im, ax, info, unit, extend="both"):
     return cb
 
 
-# ============================================================
-# 统计
 # ============================================================
 def get_summary_value(summarydf, metricid, country, column):
     sub = summarydf[(summarydf["metricid"] == metricid) & (summarydf["country"] == country)]
@@ -376,8 +350,6 @@ def country_weighted_mean(field, lat, countrymask, cid):
 
 
 # ============================================================
-# Partial R² 计算
-# ============================================================
 def compute_partial_r2(r2_full, r2_reduced):
     f = np.asarray(r2_full,    dtype=np.float64)
     r = np.asarray(r2_reduced, dtype=np.float64)
@@ -388,8 +360,6 @@ def compute_partial_r2(r2_full, r2_reduced):
     return out.astype(np.float32)
 
 
-# ============================================================
-# Fig01：Model fit comparison R0→R1→R2→R3
 # ============================================================
 def plot_fig01_r2_bars(summarydf, outpng, subtitle):
     model_keys = [
@@ -479,8 +449,6 @@ def plot_fig01_r2_bars(summarydf, outpng, subtitle):
 
 
 # ============================================================
-# Fig02：Observed vs fitted scatter
-# ============================================================
 def plot_fig02_scatter(fitdict, outpng, subtitle, modeltype):
     yobs = np.asarray(fitdict["yobs"], dtype=np.float64)
     yfit = np.asarray(fitdict["yfit"], dtype=np.float64)
@@ -519,11 +487,8 @@ def plot_fig02_scatter(fitdict, outpng, subtitle, modeltype):
 
 
 # ============================================================
-# 通用地图绘制（★ v7：mask outside country → NaN → 白色）
-# ============================================================
 def plot_symmetric_map(field_raw, lon, lat, title, unit, outpng,
                        shppath, countrymask, graymask, subtitle):
-    """对称 colorbar 地图，China/India 外白色"""
     field = mask_outside_country(field_raw, countrymask)
     info  = get_discrete_cbar_params(field, ntarget=3, nbins=12, qref=90, ensurecover=True)
     lo2, la2 = np.meshgrid(lon, lat)
@@ -553,7 +518,6 @@ def plot_symmetric_map(field_raw, lon, lat, title, unit, outpng,
 
 def plot_positive_map(field_raw, lon, lat, title, unit, outpng,
                       shppath, countrymask, graymask, subtitle, info):
-    """正值地图 [0, vmax]，China/India 外白色"""
     field = mask_outside_country(field_raw, countrymask)
     lo2, la2 = np.meshgrid(lon, lat)
 
@@ -590,8 +554,6 @@ def plot_positive_map(field_raw, lon, lat, title, unit, outpng,
     savefig(fig, outpng)
 
 
-# ============================================================
-# 金字塔
 # ============================================================
 def _pyramid_bins_from_cbar(cbar_info):
     vmax = float(cbar_info["vmax"]); step = float(cbar_info["majorstep"])
@@ -735,8 +697,6 @@ def plot_pyramid(field, countrymask, title, ylabel, outpng, subtitle,
 
 
 # ============================================================
-# 数据读取
-# ============================================================
 def load_case_files(caseindir):
     main_npz = np.load(os.path.join(caseindir, "01_mainMetrics.npz"), allow_pickle=True)
     fit_npz  = np.load(os.path.join(caseindir, "02_monthlyFitCubes.npz"), allow_pickle=True)
@@ -746,8 +706,6 @@ def load_case_files(caseindir):
     return main, fit, sumdf
 
 
-# ============================================================
-# case 绘图
 # ============================================================
 def draw_case(source, sky, cfg, shppath):
     caseindir = os.path.join(BASEINPUT, source, sky, cfg["modename"])
@@ -924,7 +882,7 @@ def main(testmode=False):
     shppath = pick_shapefile_path()
 
     sourcelist = ["LGHAP"] if testmode else SOURCELIST
-    skylist    = ["clearsky"] if testmode else ["clearsky", "allsky"]
+    skylist    = ["clearsky"]
     modelcfgs  = [MODECONFIGS[0]] if testmode else MODECONFIGS
 
     for source in sourcelist:
